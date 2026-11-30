@@ -1,5 +1,9 @@
 package il.ac.tau.cs.software1.bigram;
 
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.FileReader;
+import java.io.FileWriter;
 import java.io.IOException;
 import java.util.Locale;
 
@@ -79,17 +83,68 @@ public class BigramModel {
      * @post: mBigramCounts = prev(mBigramCounts)
      */
     public String[] buildVocabularyIndex(String fileName) throws IOException { // Question 1
-        // TODO: implement
-        return null;
-    }
+        String[] tempVocab = new String[MAX_VOCABULARY_SIZE];
+        int count = 0;
 
+        BufferedReader reader = new BufferedReader(new FileReader(fileName));
+        String line;
+        while ((line = reader.readLine()) != null && count < MAX_VOCABULARY_SIZE) {
+            String[] tokens = line.split("\\s+");
+            for (String token : tokens) {
+                if (token.isEmpty()) {
+                    continue;
+                }
+                String normalized = normalizeWord(token);
+                if (normalized != null && findIndex(tempVocab, normalized) == -1) {
+                    tempVocab[count] = normalized;
+                    count++;
+                    if (count == MAX_VOCABULARY_SIZE) {
+                        break;
+                    }
+                }
+            }
+        }
+        reader.close();
+
+        String[] result = new String[count];
+        for (int i = 0; i < count; i++) {
+            result[i] = tempVocab[i];
+        }
+        return result;
+    }
     /*
      * @post: mVocabulary = prev(mVocabulary)
      * @post: mBigramCounts = prev(mBigramCounts)
      */
+
     public int[][] buildCountsArray(String fileName, String[] vocabulary) throws IOException { // Question 2
-        // TODO: implement
-        return null;
+        int n = vocabulary.length;
+        int[][] counts = new int[n][n];
+
+        BufferedReader reader = new BufferedReader(new FileReader(fileName));
+        String line;
+        while ((line = reader.readLine()) != null) {
+            String[] tokens = line.split("\\s+");
+            int prevIndex = -1;
+
+            for (String token : tokens) {
+                if (token.isEmpty()) {
+                    continue;
+                }
+        
+                String normalized = normalizeWord(token);
+                int currIndex = (normalized == null) ? -1 : findIndex(vocabulary, normalized);
+
+                if (prevIndex != -1 && currIndex != -1) {
+                    counts[prevIndex][currIndex]++;
+                }
+                prevIndex = currIndex;
+            }
+        }
+        reader.close();
+        reader.close();
+
+        return counts;
     }
 
     /*
@@ -97,14 +152,59 @@ public class BigramModel {
      * @pre: fileName is a legal file path
      */
     public void saveModel(String fileName) throws IOException { // Question 3
-        // TODO: implement
-    }
+        BufferedWriter vocWriter = new BufferedWriter(new FileWriter(fileName + VOC_FILE_SUFFIX));
+        vocWriter.write(mVocabulary.length + " words\n");
+        for (int i = 0; i < mVocabulary.length; i++) {
+            vocWriter.write(i + "," + mVocabulary[i] + "\n");
+        }
+        vocWriter.close();
 
+        BufferedWriter countsWriter = new BufferedWriter(new FileWriter(fileName + COUNTS_FILE_SUFFIX));
+        for (int i = 0; i < mBigramCounts.length; i++) {
+            for (int j = 0; j < mBigramCounts[i].length; j++) {
+                if (mBigramCounts[i][j] > 0) {
+                    countsWriter.write(i + "," + j + ":" + mBigramCounts[i][j] + "\n");
+                }
+            }
+        }
+        countsWriter.close();
+    }
+ 
     /*
      * @pre: fileName is a legal file path
      */
     public void loadModel(String fileName) throws IOException { // Question 4
-        // TODO: implement
+        BufferedReader vocReader = new BufferedReader(new FileReader(fileName + VOC_FILE_SUFFIX));
+        String firstLine = vocReader.readLine();
+        int n = Integer.parseInt(firstLine.split(" ")[0]);
+        mVocabulary = new String[n];
+
+        String line;
+        while ((line = vocReader.readLine()) != null) {
+            if (line.isEmpty()) {
+                continue;
+            }
+            int commaIdx = line.indexOf(',');
+            int wordIdx = Integer.parseInt(line.substring(0, commaIdx));
+            String word = line.substring(commaIdx + 1);
+            mVocabulary[wordIdx] = word;
+        }
+        vocReader.close();
+
+        mBigramCounts = new int[n][n];
+        BufferedReader countsReader = new BufferedReader(new FileReader(fileName + COUNTS_FILE_SUFFIX));
+        while ((line = countsReader.readLine()) != null) {
+            if (line.isEmpty()) {
+                continue;
+            }
+            int commaIdx = line.indexOf(',');
+            int colonIdx = line.indexOf(':');
+            int i = Integer.parseInt(line.substring(0, commaIdx));
+            int j = Integer.parseInt(line.substring(commaIdx + 1, colonIdx));
+            int count = Integer.parseInt(line.substring(colonIdx + 1));
+            mBigramCounts[i][j] = count;
+        }
+        countsReader.close();
     }
 
     /*
@@ -114,9 +214,25 @@ public class BigramModel {
      * @post: if sentence is probable, according to the model, $ret = true, else, $ret = false
      */
     public boolean isLegalSentence(String sentence) { // Question 5
-        // TODO: implement
-        return false;
-    }
+        if (sentence.isEmpty()) {
+        return true;
+        }
+
+        String[] words = sentence.split(" ");
+        if (words.length == 1) {
+            return findIndex(mVocabulary, words[0]) != -1;
+     }
+
+        for (int i = 0; i < words.length - 1; i++) {
+            int idx1 = findIndex(mVocabulary, words[i]);
+            int idx2 = findIndex(mVocabulary, words[i + 1]);
+            if (idx1 == -1 || idx2 == -1 || mBigramCounts[idx1][idx2] == 0) {
+                return false;
+            }
+        }
+
+    return true;
+}
 
     ///////////////////////////////////////////////////////////////////////////
     // Queries on the model - already implemented for you.
